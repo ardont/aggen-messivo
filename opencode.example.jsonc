@@ -1,109 +1,40 @@
+// Optional OpenCode v2 example. Not needed for Codex. Validate with installed version.
+// Set secure OMNIROUTE_BASE_URL and rotated OMNIROUTE_API_KEY locally; never public HTTP.
+// No legacy remote MCP is enabled.
 {
   "$schema": "https://opencode.ai/config.json",
-
-  // MODE 1 (local-only): keep only the "omniroute" provider and remove/disable remote_swarm MCP.
-  // MODE 2 (local + workers): keep "omniroute" and enable "remote_swarm" MCP (see .mcp.example.json / remote-swarm-mcp).
-  //
-  // Copy this file to opencode.local.jsonc (gitignored) and fill in your real values,
-  // or replace placeholders here locally. DO NOT commit real API keys.
-
   "providers": {
     "omniroute": {
-      "name": "OmniRoute Gateway (OpenAI-compatible)",
+      "name": "OmniRoute (secure local tunnel or HTTPS)",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "http://YOUR_OMNIROUTE_HOST:20128/v1",
-        "apiKey": "YOUR_OMNIROUTE_API_KEY"
+        "baseURL": "{env:OMNIROUTE_BASE_URL}",
+        "apiKey": "{env:OMNIROUTE_API_KEY}"
       },
       "models": {
-        // Recommended (verified): fast + strong reasoning
-        "antigravity/gemini-4-hydrogen-sonar": { "name": "Gemini 4 Hydrogen Sonar (reasoning, recommended)" },
-        "antigravity/gemini-3-flash": { "name": "Gemini 3 Flash (fast)" },
-        "antigravity/gemini-3.5-flash-lite": { "name": "Gemini 3.5 Flash Lite (very fast)" },
-        "antigravity/gemini-3.1-flash-lite": { "name": "Gemini 3.1 Flash Lite" },
-
-        // Optional (may require subscription / may be disabled upstream)
-        "antigravity/gemini-3.8-flash-high": { "name": "Gemini 3.8 Flash High (if available)" },
-        "antigravity/gemini-3.8-flash-medium": { "name": "Gemini 3.8 Flash Medium (if available)" },
-        "antigravity/claude-sonnet-4-6": { "name": "Claude Sonnet 4.6 (if available)" },
-        "antigravity/claude-opus-4-6-thinking": { "name": "Claude Opus 4.6 Thinking (if available)" },
-
-        // DeepSeek via same OmniRoute key (if enabled on your instance)
-        "deepseek-web/deepseek-v4-pro": { "name": "DeepSeek V4 Pro" },
-        "deepseek-web/deepseek-v4-pro-think": { "name": "DeepSeek V4 Pro Think" },
-        "deepseek-web/deepseek-v4-flash": { "name": "DeepSeek V4 Flash" },
-        "deepseek-web/deepseek-chat": { "name": "DeepSeek Chat" },
-        "deepseek-web/deepseek-reasoner": { "name": "DeepSeek Reasoner" },
-
-        // Smart combos (if configured in OmniRoute)
-        "auto/best-coding": { "name": "Combo: Best Coding" },
-        "auto/best-fast": { "name": "Combo: Best Fast" }
-      }
-    },
-
-    "omniroute-local": {
-      "name": "OmniRoute Local (localhost)",
-      "package": "@opencode/ai/providers/openai-compatible",
-      "settings": {
-        "baseURL": "http://127.0.0.1:20128/v1",
-        "apiKey": "sk-local"
-      },
-      "models": {
-        "swarm-scout": { "name": "Swarm Scout (fast routing)" },
-        "swarm-coder": { "name": "Swarm Coder (coding routing)" },
-        "swarm-heavy": { "name": "Swarm Heavy (deep reasoning routing)" }
+        "antigravity/gemini-4-hydrogen-sonar": {
+          "name": "Hydrogen (verify availability)"
+        },
+        "antigravity/gemini-3.5-flash-lite": {
+          "name": "Flash Lite (verify availability)"
+        }
       }
     }
   },
-
-  // Default model for the main agent/orchestrator.
   "model": "omniroute/antigravity/gemini-4-hydrogen-sonar",
-  "small_model": "omniroute/antigravity/gemini-3-flash",
-
-  // Agent roles for orchestration. A stronger model can be used for "architect"/"swarm_master".
+  "small_model": "omniroute/antigravity/gemini-3.5-flash-lite",
   "agents": {
     "architect": {
       "model": "omniroute/antigravity/gemini-4-hydrogen-sonar",
-      "description": "Architect & Planner: decomposes tasks, defines contracts, delegates to workers",
-      "temperature": 0.1
-    },
-    "coder": {
-      "model": "omniroute/antigravity/gemini-4-hydrogen-sonar",
-      "description": "Implementer: writes clean code and tests",
-      "temperature": 0.2
+      "description": "Architectural advisor; verify against tests."
     },
     "reviewer": {
       "model": "omniroute/antigravity/gemini-4-hydrogen-sonar",
-      "description": "Critic & Auditor: reviews diffs, tests edge-cases and security",
-      "temperature": 0.0
+      "description": "Review and report, no edits unless requested."
     },
     "explorer": {
-      "model": "omniroute/antigravity/gemini-3-flash",
-      "description": "Fast Explorer: searches codebase/docs and compiles notes",
-      "temperature": 0.2
-    },
-    "swarm_master": {
-      "model": "omniroute/antigravity/gemini-4-hydrogen-sonar",
-      "description": "Swarm Master: decomposes work and schedules parallel workers (local or remote)",
-      "temperature": 0.1
-    }
-  },
-
-  "mcp": {
-    "servers": {
-      // MODE 2 only (workers). Comment out/remove this block for local-only mode.
-      "remote_swarm": {
-        "command": "node",
-        "args": ["remote-swarm-mcp/index.js"],
-        "env": {
-          "REMOTE_AGENT_URL": "http://YOUR_WORKER_HOST:7777",
-          "REMOTE_SSH_HOST": "user@YOUR_WORKER_HOST"
-        }
-      }
-
-      // Optional local MCP servers (enable only if installed in this workspace):
-      // "rutherford": { "command": "node", "args": ["rutherford-mcp-server/bin/rutherford.mjs", "serve"] },
-      // "shadowbrain": { "command": "node", "args": ["shadowbrain/bin/shadowbrain.mjs", "serve"] }
+      "model": "omniroute/antigravity/gemini-3.5-flash-lite",
+      "description": "Targeted exploration and concise evidence."
     }
   }
 }

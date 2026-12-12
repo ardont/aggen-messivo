@@ -1,0 +1,3 @@
+# AGENTS.md — aggen-messivo
+
+This repository is a local Codex-first orchestration toolkit. See README and prompts. Do not write real keys, local IPs, raw datasets or private logs into Git. Preserve existing config and main. Do not use legacy unrestricted remote MCP for ordinary jobs. Native Codex workers may implement code in assigned worktrees; external models through delegate_analysis are advisory only, never automatic command execution. Use normal sandbox/approvals. Validate all changes with tests, do not claim live connectivity without evidence. For hackathon work open the separate target repo, use prompts/stage7.md; never store the private project in this public repo.

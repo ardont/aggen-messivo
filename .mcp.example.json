@@ -1,12 +1,8 @@
 {
   "mcpServers": {
-    "remote_swarm": {
+    "aggen_bridge": {
       "command": "node",
-      "args": ["./remote-swarm-mcp/index.js"],
-      "env": {
-        "REMOTE_AGENT_URL": "http://YOUR_WORKER_HOST:7777",
-        "REMOTE_SSH_HOST": "user@YOUR_WORKER_HOST"
-      }
+      "args": ["--env-file=/ABSOLUTE/PRIVATE/PATH/bridge.env", "/ABSOLUTE/PATH/aggen-messivo/codex-bridge/server.mjs"]
     }
   }
 }

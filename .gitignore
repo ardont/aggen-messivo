@@ -42,3 +42,9 @@ Thumbs.db
 
 # Keep real/local opencode config out of git; use opencode.example.jsonc
 opencode.jsonc
+
+# Codex local secrets and generated state
+bridge.env
+*.aggen-backup-*
+.aggen-*
+.aggen/
