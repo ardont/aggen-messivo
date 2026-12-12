@@ -7,6 +7,11 @@ import {
 import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 
+// Legacy unrestricted execution is deliberately not part of the default Codex setup.
+if (process.env.AGGEN_ENABLE_LEGACY_REMOTE !== '1') {
+  console.error('Legacy unrestricted remote MCP disabled. Use codex-bridge/server.mjs.');
+  process.exit(1);
+}
 const execAsync = promisify(exec);
 // MODE 2 (workers): point this to your remote worker daemon (see remote-agent.ps1 / your worker node).
 // MODE 1 (local-only): do not enable this MCP server.
