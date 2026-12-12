@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Swarm Control Hub — Рой Агентов & Лаборатория Гипотез</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cyber: { 50: '#ecfeff', 500: '#06b6d4', 900: '#083344' },
+            darkbg: '#070B14',
+            darkcard: '#0F172A',
+            cardborder: '#1E293B'
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { background-color: #070B14; color: #E2E8F0; font-family: system-ui, -apple-system, sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+    .glass-active { background: rgba(8, 47, 73, 0.4); border: 1px solid rgba(6, 182, 212, 0.4); box-shadow: 0 0 25px rgba(6, 182, 212, 0.15); }
+    .glow-cyan { text-shadow: 0 0 10px rgba(6, 182, 212, 0.6); }
+    .badge-done { background: rgba(16, 185, 129, 0.15); color: #34D399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .badge-active { background: rgba(6, 182, 212, 0.2); color: #22D3EE; border: 1px solid rgba(6, 182, 212, 0.4); }
+    .badge-ready { background: rgba(245, 158, 11, 0.15); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .badge-planned { background: rgba(148, 163, 184, 0.1); color: #94A3B8; border: 1px solid rgba(148, 163, 184, 0.2); }
+    .pulse-glow { animation: pulseGlow 2.5s infinite; }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(6, 182, 212, 0.15); }
+      50% { box-shadow: 0 0 30px rgba(6, 182, 212, 0.35); }
+    }
+    pre::-webkit-scrollbar { width: 6px; height: 6px; }
+    pre::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    pre::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.25); border-radius: 4px; }
+    pre::-webkit-scrollbar-thumb:hover { background: rgba(56, 189, 248, 0.5); }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Header -->
+  <header class="border-b border-gray-800/80 sticky top-0 z-50 glass px-6 py-3.5">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/30">
+          <i class="fa-solid fa-network-wired text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight flex items-center gap-2 text-white">
+            SWARM CONTROL HUB
+            <span class="text-xs px-2 py-0.5 rounded-full font-mono font-medium badge-active">GEMINI-CORE</span>
+          </h1>
+          <p class="text-xs text-gray-400">Рой автономных агентов &middot; Мультиагентный оркестратор</p>
+        </div>
+      </div>
+
+      <!-- Quick Metrics & OpenCode Button -->
+      <div class="flex items-center space-x-3 text-xs font-mono">
+        <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-900/80 border border-gray-800">
+          <span id="gateway-indicator" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-gray-400">OmniRoute:</span>
+          <span id="gateway-latency" class="text-emerald-400 font-bold">...</span>
+        </div>
+        <div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-900/80 border border-gray-800">
+          <i class="fa-solid fa-users-gear text-cyan-400"></i>
+          <span class="text-gray-400">Воркеры:</span>
+          <span id="workers-count" class="text-cyan-400 font-bold">5 активны</span>
+        </div>
+        
+        <button onclick="openOpenCode()" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-sans font-bold shadow-md shadow-indigo-500/20 transition flex items-center gap-2 border border-indigo-400/40">
+          <i class="fa-solid fa-laptop-code text-indigo-200"></i> Открыть в OpenCode
+        </button>
+
+        <div class="hidden lg:flex items-center gap-2">
+          <select id="test-model-select" class="px-2.5 py-1.5 rounded-lg bg-gray-900 border border-gray-700 text-gray-200 text-xs font-mono focus:border-cyan-500 outline-none">
+            <option value="antigravity/gemini-3.8-flash-high">🧠 gemini-3.8-flash-high</option>
+            <option value="antigravity/gemini-3.8-flash-medium">⚡ gemini-3.8-flash-medium</option>
+            <option value="antigravity/gemini-3-flash">🚀 gemini-3-flash</option>
+          </select>
+          <button onclick="testGateway()" class="px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-300 font-sans font-medium transition flex items-center gap-1.5">
+            <i class="fa-solid fa-bolt"></i> Тест
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-6 mt-6 space-y-6">
+
+    <!-- 1. MISSION CONTROL PANEL (Интерактивный пульт управления миссиями) -->
+    <section class="glass rounded-2xl p-6 border border-cyan-500/30 bg-gradient-to-r from-gray-950 via-slate-900 to-gray-950 space-y-4 shadow-2xl shadow-cyan-950/40 pulse-glow">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-gray-800/80 pb-4">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/30">
+            <i class="fa-solid fa-gamepad text-xl"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-lg font-extrabold tracking-tight text-white flex items-center gap-2">
+                ПУЛЬТ УПРАВЛЕНИЯ РОЕМ (MISSION CONTROL)
+              </h2>
+              <span id="mission-status-pill" class="text-xs px-2.5 py-0.5 rounded-full font-mono font-bold badge-ready">ГОТОВ К ЗАПУСКУ</span>
+            </div>
+            <p class="text-xs text-gray-400">Интерактивный запуск задач роя на базе моделей Gemini &middot; Наблюдайте за кодом в реальном времени</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button onclick="openOpenCode()" class="px-3.5 py-2.5 rounded-xl bg-gray-900 hover:bg-indigo-950/80 border border-indigo-500/40 text-indigo-300 font-sans text-xs font-bold transition flex items-center gap-2 shadow-sm">
+            <i class="fa-solid fa-terminal text-indigo-400"></i> OpenCode
+          </button>
+          <button id="btn-stop-mission" onclick="stopMission()" class="hidden px-4 py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/80 border border-rose-500/50 text-rose-300 font-sans text-xs font-bold transition flex items-center gap-2">
+            <i class="fa-solid fa-stop"></i> Прервать
+          </button>
+          <button id="btn-launch-mission" onclick="launchMission()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-sans text-xs font-bold shadow-lg shadow-cyan-500/30 hover:shadow-cyan-500/50 transition flex items-center gap-2">
+            <i class="fa-solid fa-play"></i> Запустить миссию
+          </button>
+        </div>
+      </div>
+
+      <!-- Presets & Multiline Prompt Textarea -->
+      <div class="space-y-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <span class="text-gray-400 font-bold uppercase tracking-wider text-[11px] mr-1">Сценарии:</span>
+          <button onclick="applyPreset('debian_usb')" class="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 transition flex items-center gap-1.5 shadow-sm font-semibold">
+            <i class="fa-brands fa-linux text-emerald-400"></i> 🐧 Debian USB (E:\ & Rufus)
+          </button>
+          <button onclick="applyPreset('refactor')" class="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-cyan-950/60 border border-gray-700 hover:border-cyan-500/50 text-gray-300 hover:text-cyan-300 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-wrench text-cyan-400"></i> Рефакторинг & Устойчивость
+          </button>
+          <button onclick="applyPreset('red_team')" class="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-rose-950/60 border border-gray-700 hover:border-rose-500/50 text-gray-300 hover:text-rose-300 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-halved text-rose-400"></i> Red-Team Стресс-тест
+          </button>
+          <button onclick="applyPreset('sync_knowledge')" class="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-purple-950/60 border border-gray-700 hover:border-purple-500/50 text-gray-300 hover:text-purple-300 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-brain text-purple-400"></i> Graphify Знания
+          </button>
+          <button onclick="applyPreset('acp_debate')" class="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-amber-950/60 border border-gray-700 hover:border-amber-500/50 text-gray-300 hover:text-amber-300 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-scale-balanced text-amber-400"></i> ACP-Дебаты
+          </button>
+        </div>
+
+        <div class="space-y-2">
+          <textarea id="mission-prompt-input" rows="3" class="w-full px-4 py-3 rounded-xl bg-gray-950/90 border border-gray-800 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-cyan-500 transition font-sans resize-y leading-relaxed" placeholder="Введите задачу для роя агентов (например: у меня флешка E:\ нужно скачать образ Debian netinst и настроить Rufus)..."></textarea>
+          
+          <div class="flex items-center justify-between text-xs font-mono text-gray-400">
+            <div class="flex items-center gap-2">
+              <span>Тип миссии:</span>
+              <select id="mission-type-select" class="px-2.5 py-1 rounded-lg bg-gray-950 border border-gray-800 text-xs text-gray-200 font-mono focus:border-cyan-500 outline-none">
+                <option value="debian_usb">🐧 Debian USB Загрузчик (Диск E:\ & Rufus)</option>
+                <option value="refactor">🛠️ Рефакторинг (Go + JS + Python)</option>
+                <option value="red_team">🛡️ Red-Team & Фаззинг</option>
+                <option value="sync_knowledge">🧠 Синхронизация Graphify</option>
+                <option value="acp_debate">⚖️ ACP Дебаты Rutherford</option>
+                <option value="custom">⚡ Пользовательская задача</option>
+              </select>
+            </div>
+            <div class="hidden sm:block text-emerald-400/90">
+              <i class="fa-solid fa-check-double mr-1"></i> Gemini 3.8 Core (0x Claude tokens)
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Mission Progress Status Bar -->
+      <div id="mission-progress-box" class="bg-gray-900/90 rounded-xl p-4 border border-cyan-500/20 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span id="mission-step-indicator" class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+            <span class="text-gray-400 font-mono">Текущий этап:</span>
+            <span id="mission-current-step" class="text-cyan-300 font-semibold font-mono">Ожидание команды оператора</span>
+          </div>
+          <div class="flex items-center gap-3 font-mono text-gray-400 text-xs">
+            <span>Прогресс: <span id="mission-progress-pct" class="text-white font-bold">0%</span></span>
+            <span>Миссия: <span id="mission-active-title" class="text-purple-300 font-medium">Job-Radar v2</span></span>
+          </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="w-full h-2.5 rounded-full bg-gray-950 overflow-hidden border border-gray-800">
+          <div id="mission-progress-bar" class="h-full bg-gradient-to-r from-cyan-500 via-blue-500 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. FRONT & CENTER: LIVE AGENT MATRIX & CODE STREAMER ("Видно все что чем занимается как пишется") -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- Left (7 cols): Upgraded Live Agent Matrix -->
+      <section class="lg:col-span-7 glass rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+          <div>
+            <h3 class="text-sm font-bold tracking-tight text-white flex items-center gap-2">
+              <i class="fa-solid fa-robot text-cyan-400"></i>
+              Матрица агентов роя (Live Telemetry)
+            </h3>
+            <p class="text-xs text-gray-400">В реальном времени: статус, целевой файл и текущее действие агента</p>
+          </div>
+          <span class="text-xs font-mono px-2 py-0.5 rounded bg-cyan-950/40 text-cyan-300 border border-cyan-800/40">
+            5 Воркеров
+          </span>
+        </div>
+
+        <div id="workers-list" class="space-y-3"></div>
+      </section>
+
+      <!-- Right (5 cols): Live Code & Terminal Inspector ("Как пишется код в реальном времени") -->
+      <section class="lg:col-span-5 glass rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-rose-500/80 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-500/80 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500/80 inline-block"></span>
+            </div>
+            <h3 class="text-xs font-bold text-gray-200 font-mono tracking-tight flex items-center gap-1.5 truncate max-w-[200px]" id="code-inspector-filename">
+              <i class="fa-solid fa-file-code text-cyan-400"></i> scripts/prepare_debian_usb.ps1
+            </h3>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="copyCode()" class="px-2 py-1 rounded bg-gray-800 hover:bg-gray-700 text-gray-300 text-[11px] font-mono transition" title="Скопировать код">
+              <i class="fa-regular fa-copy"></i>
+            </button>
+            <button onclick="openOpenCode()" class="px-2 py-1 rounded bg-indigo-900/60 hover:bg-indigo-800/80 text-indigo-300 border border-indigo-500/30 text-[11px] font-mono transition flex items-center gap-1" title="Открыть в OpenCode">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> OpenCode
+            </button>
+          </div>
+        </div>
+
+        <div class="relative">
+          <pre id="code-inspector-body" class="bg-gray-950 p-4 rounded-xl border border-gray-800/90 font-mono text-xs text-emerald-300 leading-relaxed overflow-x-auto max-h-[460px] overflow-y-auto selection:bg-cyan-900 selection:text-white"><code># Загрузка артефакта...</code></pre>
+          <div class="absolute bottom-2 right-3 pointer-events-none text-[10px] font-mono text-gray-500 bg-gray-950/80 px-2 py-0.5 rounded border border-gray-800">
+            Live Streaming
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- 3. LOWER SECTION: DAG Frontier & Live Logs -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Tasks & Frontier Column (5 cols) -->
+      <section class="lg:col-span-5 glass rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+          <div>
+            <h3 class="text-sm font-bold tracking-tight text-white flex items-center gap-2">
+              <i class="fa-solid fa-diagram-project text-purple-400"></i>
+              DAG-Фронтир задач
+            </h3>
+            <p class="text-xs text-gray-400">Распределение тикетов фронтира</p>
+          </div>
+          <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+            Pocock DAG
+          </span>
+        </div>
+
+        <div id="tasks-list" class="space-y-2.5 max-h-[320px] overflow-y-auto pr-1"></div>
+      </section>
+
+      <!-- Live Event Log (7 cols) -->
+      <section class="lg:col-span-7 glass rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-terminal text-emerald-400"></i>
+            <h3 class="text-sm font-bold text-white tracking-tight">Журнал событий роя</h3>
+          </div>
+          <span class="text-xs text-gray-500 font-mono">Live telemetry & events (1s poll)</span>
+        </div>
+
+        <div id="logs-container" class="font-mono text-xs space-y-1.5 max-h-[320px] overflow-y-auto pr-2 text-gray-300"></div>
+      </section>
+
+    </div>
+
+    <!-- 4. COLLAPSIBLE KNOWLEDGE & HYPOTHESES LAB -->
+    <details class="glass rounded-2xl p-5 border border-gray-800/80 group">
+      <summary class="cursor-pointer font-bold text-sm text-gray-300 hover:text-white flex items-center justify-between outline-none">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-flask-vial text-cyan-400"></i>
+          <span>Лаборатория гипотез & Graphify Knowledge Insights (Нажмите, чтобы развернуть)</span>
+        </div>
+        <i class="fa-solid fa-chevron-down text-xs text-gray-500 group-open:rotate-180 transition-transform"></i>
+      </summary>
+
+      <div class="mt-6 space-y-6">
+        <!-- Graphify Insights Widget -->
+        <div class="bg-gray-900/60 rounded-xl p-4 border border-cyan-500/20 space-y-3">
+          <div class="flex items-center justify-between border-b border-gray-800 pb-2">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-project-diagram text-cyan-400"></i>
+              <h4 class="text-xs font-bold text-white">Graphify Knowledge Insights (AST: 817 узлов, 1756 связей)</h4>
+            </div>
+            <span class="text-xs font-mono text-cyan-300" id="graphify-target">Job-Radar v2</span>
+          </div>
+          <div id="graphify-god-nodes" class="space-y-1 text-xs font-mono"></div>
+        </div>
+
+        <!-- Hypotheses Grid -->
+        <div id="hypotheses-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+    </details>
+
+  </main>
+
+  <script>
+    let globalState = null;
+    let currentFilter = 'all';
+
+    const MISSION_PRESETS = {
+      debian_usb: {
+        type: 'debian_usb',
+        title: 'Подготовка загрузочной флешки Debian 12 Netinst (Диск E:\\ & Rufus)',
+        prompt: 'привет у меня флешка E:\\ нужно скачать образ Debian. 1. Скачайте ISO-образ На официальном сайте debian.org/distrib/ выберите debian-13.x.x-amd64-netinst.iso (сетевая установка, весит немного, но потребует интернет при установке) или DVD-1.iso. 2. Запишите образ на флешку Windows через Rufus: выберите диск E:\\, ISO-файл, схему разделов GPT (UEFI).'
+      },
+      refactor: {
+        type: 'refactor',
+        title: 'Рефакторинг & Устойчивость конвейера (Go + JS + Python)',
+        prompt: 'Реализовать экспоненциальный бэкофф при 429 в Go, каскадные fallback-селекторы в JS и скоринг IT в Python.'
+      },
+      red_team: {
+        type: 'red_team',
+        title: 'Red-Team Adversarial Fuzzing & Stress Tests',
+        prompt: 'Провести фаззинг селекторов DOM, симуляцию 12x burst 429, ReDoS-проверку и валидацию утечек памяти.'
+      },
+      sync_knowledge: {
+        type: 'sync_knowledge',
+        title: 'Синхронизация графа знаний Graphify & Shadowbrain',
+        prompt: 'Перестроить AST-граф проекта Job-Radar v2, выделить god nodes и сохранить срез архитектуры в Shadowbrain.'
+      },
+      acp_debate: {
+        type: 'acp_debate',
+        title: 'Межагентный консенсус через ACP Rutherford (Gemini High vs Medium)',
+        prompt: 'Запустить 2 раунда структурированных дебатов по стратегии ретраев HH.ru и зафиксировать ADR-002.'
+      }
+    };
+
+    function applyPreset(presetKey) {
+      const p = MISSION_PRESETS[presetKey];
+      if (!p) return;
+      document.getElementById('mission-prompt-input').value = p.prompt;
+      document.getElementById('mission-type-select').value = p.type;
+    }
+
+    async function launchMission() {
+      const promptInput = document.getElementById('mission-prompt-input');
+      const typeSelect = document.getElementById('mission-type-select');
+      const prompt = promptInput.value.trim() || 'Выполнить задачу роя агентов';
+      const type = typeSelect.value;
+      let title = 'Пользовательская миссия';
+      if (MISSION_PRESETS[type]) {
+        title = MISSION_PRESETS[type].title;
+      }
+
+      const launchBtn = document.getElementById('btn-launch-mission');
+      launchBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Запуск...';
+      launchBtn.disabled = true;
+
+      try {
+        const res = await fetch('/api/mission/launch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, title, prompt })
+        });
+        if (res.ok) {
+          await fetchState();
+        }
+      } catch (err) {
+        alert('Ошибка запуска миссии: ' + err);
+      } finally {
+        launchBtn.innerHTML = '<i class="fa-solid fa-play"></i> Запустить миссию';
+        launchBtn.disabled = false;
+      }
+    }
+
+    async function stopMission() {
+      try {
+        const res = await fetch('/api/mission/stop', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        if (res.ok) {
+          fetchState();
+        }
+      } catch (err) {
+        alert('Ошибка остановки миссии: ' + err);
+      }
+    }
+
+    async function openOpenCode() {
+      try {
+        const res = await fetch('/api/opencode/open', {
+          method: 'POST'
+        });
+        if (res.ok) {
+          alert('🚀 OpenCode Desktop запущен и сфокусирован на проекте!');
+        }
+      } catch (err) {
+        // Fallback to URL scheme
+        window.location.href = 'opencode://';
+      }
+    }
+
+    function copyCode() {
+      const code = document.getElementById('code-inspector-body').innerText;
+      navigator.clipboard.writeText(code).then(() => {
+        alert('✅ Код скопирован в буфер обмена!');
+      });
+    }
+
+    async function fetchState() {
+      try {
+        const res = await fetch('/api/state');
+        if (!res.ok) return;
+        globalState = await res.json();
+        render();
+      } catch (e) {
+        console.error('Fetch error:', e);
+      }
+    }
+
+    function render() {
+      if (!globalState) return;
+
+      // Header telemetry
+      document.getElementById('gateway-latency').innerText = globalState.gateway_online 
+        ? globalState.gateway_latency_ms + ' ms' 
+        : 'ОФФЛАЙН';
+      const ind = document.getElementById('gateway-indicator');
+      if (globalState.gateway_online) {
+        ind.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse';
+      } else {
+        ind.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+      }
+      document.getElementById('workers-count').innerText = globalState.workers.length + ' активны';
+
+      // Mission Control Panel Telemetry
+      const mission = globalState.active_mission;
+      const statusPill = document.getElementById('mission-status-pill');
+      const stopBtn = document.getElementById('btn-stop-mission');
+      const stepInd = document.getElementById('mission-step-indicator');
+      const currentStepEl = document.getElementById('mission-current-step');
+      const progressPctEl = document.getElementById('mission-progress-pct');
+      const progressBar = document.getElementById('mission-progress-bar');
+      const activeTitleEl = document.getElementById('mission-active-title');
+
+      const promptInput = document.getElementById('mission-prompt-input');
+      if (promptInput && !promptInput.value && mission && mission.prompt) {
+        promptInput.value = mission.prompt;
+      }
+
+      if (mission) {
+        activeTitleEl.innerText = mission.title || 'Job-Radar v2';
+        currentStepEl.innerText = mission.current_step || 'Ожидание команды оператора';
+        progressPctEl.innerText = (mission.progress || 0) + '%';
+        progressBar.style.width = (mission.progress || 0) + '%';
+
+        if (mission.status === 'running') {
+          statusPill.innerText = `В РАБОТЕ (${mission.progress}%)`;
+          statusPill.className = 'text-xs px-2.5 py-0.5 rounded-full font-mono font-bold badge-active animate-pulse';
+          stopBtn.classList.remove('hidden');
+          stepInd.className = 'w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping';
+          progressBar.className = 'h-full bg-gradient-to-r from-cyan-500 via-blue-500 to-indigo-500 transition-all duration-500';
+        } else if (mission.status === 'completed') {
+          statusPill.innerText = 'МИССИЯ ВЫПОЛНЕНА (100%)';
+          statusPill.className = 'text-xs px-2.5 py-0.5 rounded-full font-mono font-bold badge-done';
+          stopBtn.classList.add('hidden');
+          stepInd.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          progressBar.className = 'h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500';
+        } else if (mission.status === 'aborted') {
+          statusPill.innerText = 'ПРЕРВАНО ОПЕРАТОРОМ';
+          statusPill.className = 'text-xs px-2.5 py-0.5 rounded-full font-mono font-bold text-rose-300 bg-rose-950/40 border border-rose-800/40';
+          stopBtn.classList.add('hidden');
+          stepInd.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
+        } else {
+          statusPill.innerText = 'ГОТОВ К ЗАПУСКУ';
+          statusPill.className = 'text-xs px-2.5 py-0.5 rounded-full font-mono font-bold badge-ready';
+          stopBtn.classList.add('hidden');
+          stepInd.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        }
+      }
+
+      // Live Code Inspector
+      if (globalState.active_code_file) {
+        document.getElementById('code-inspector-filename').innerHTML = 
+          `<i class="fa-solid fa-file-code text-cyan-400"></i> ${globalState.active_code_file}`;
+      }
+      if (globalState.active_code_snippet) {
+        document.getElementById('code-inspector-body').innerHTML = 
+          `<code>${escapeHtml(globalState.active_code_snippet)}</code>`;
+      }
+
+      // Workers List - Upgraded Live Agent Matrix
+      const workersEl = document.getElementById('workers-list');
+      workersEl.innerHTML = globalState.workers.map(w => {
+        let statusBadge = '';
+        let borderBox = 'border-gray-800/80';
+        if (w.status === 'busy') {
+          statusBadge = '<span class="badge-active font-mono text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span> В РАБОТЕ</span>';
+          borderBox = 'border-cyan-500/50 shadow-md shadow-cyan-950/40 bg-gray-900/90';
+        } else if (w.status === 'reviewing') {
+          statusBadge = '<span class="badge-ready font-mono text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span> АУДИТ / РЕВЬЮ</span>';
+          borderBox = 'border-amber-500/50 shadow-md shadow-amber-950/30 bg-gray-900/90';
+        } else {
+          statusBadge = '<span class="badge-planned font-mono text-[10px] px-2 py-0.5 rounded-full font-semibold">ОЖИДАНИЕ</span>';
+          borderBox = 'border-gray-800/80 bg-gray-900/60';
+        }
+
+        const shortModel = (w.model || '').replace('antigravity/', '');
+
+        return `
+          <div class="p-3.5 rounded-xl ${borderBox} transition-all duration-300 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <div class="w-7 h-7 rounded-lg bg-gray-800 border border-gray-700 flex items-center justify-center text-cyan-400 text-xs shrink-0">
+                  <i class="fa-solid fa-microchip"></i>
+                </div>
+                <div>
+                  <h4 class="text-xs font-bold text-white tracking-tight">${w.role}</h4>
+                  <div class="text-[10px] font-mono text-purple-300">${shortModel}</div>
+                </div>
+              </div>
+              <div>${statusBadge}</div>
+            </div>
+
+            <div class="space-y-1.5 pt-0.5">
+              <div class="text-[11px] font-mono bg-gray-950/80 px-2.5 py-1.5 rounded-lg border border-gray-800/80 flex items-center justify-between gap-2">
+                <span class="text-gray-300 truncate" title="${w.active_target || w.worktree}">
+                  <i class="fa-solid fa-file-code text-cyan-400 mr-1.5"></i>${w.active_target || w.worktree}
+                </span>
+                <span class="text-[10px] text-gray-500 font-mono shrink-0">${w.worktree}</span>
+              </div>
+              <div class="text-xs text-cyan-300/90 font-sans flex items-start gap-1.5 px-0.5">
+                <i class="fa-solid fa-arrow-right-long text-cyan-500 text-[10px] mt-1 shrink-0"></i>
+                <span class="leading-tight">${w.current_action || 'Готов к выполнению задач фронтира'}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Tasks List (DAG Frontier)
+      const tasksEl = document.getElementById('tasks-list');
+      tasksEl.innerHTML = globalState.tasks.map(t => {
+        let statusBadge = '';
+        let border = 'border-gray-800';
+        if (t.status === 'frontier') {
+          statusBadge = '<span class="badge-active font-mono text-[11px] px-2 py-0.5 rounded-full font-bold">FRONTIER</span>';
+          border = 'border-cyan-500/30 bg-cyan-950/20';
+        } else if (t.status === 'blocked') {
+          statusBadge = '<span class="badge-planned font-mono text-[11px] px-2 py-0.5 rounded-full font-bold">BLOCKED</span>';
+        } else if (t.status === 'in_progress') {
+          statusBadge = '<span class="badge-ready font-mono text-[11px] px-2 py-0.5 rounded-full font-bold">IN WORKTREE</span>';
+        } else {
+          statusBadge = '<span class="badge-done font-mono text-[11px] px-2 py-0.5 rounded-full font-bold">MERGED</span>';
+        }
+
+        return `
+          <div class="p-3 rounded-xl border ${border} bg-gray-900/60 flex items-center justify-between">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-mono font-bold text-gray-400">${t.id}</span>
+                <span class="text-xs font-semibold text-white">${t.title}</span>
+              </div>
+              <div class="flex items-center gap-2 text-[11px] text-gray-400 font-mono">
+                <span>Branch: <span class="text-cyan-300">${t.branch}</span></span>
+              </div>
+            </div>
+            <div>${statusBadge}</div>
+          </div>
+        `;
+      }).join('');
+
+      // Logs
+      const logsEl = document.getElementById('logs-container');
+      logsEl.innerHTML = globalState.logs.slice().reverse().map(l => {
+        let color = 'text-gray-300';
+        if (l.level === 'SUCCESS') color = 'text-emerald-400';
+        if (l.level === 'WARN' || l.level === 'WARNING') color = 'text-amber-400';
+        if (l.level === 'ERROR') color = 'text-rose-400';
+        return `
+          <div class="flex items-start gap-2 py-0.5">
+            <span class="text-gray-500 font-mono shrink-0">${l.time}</span>
+            <span class="text-cyan-400 font-mono font-bold shrink-0">[${l.source}]</span>
+            <span class="${color}">${l.message}</span>
+          </div>
+        `;
+      }).join('');
+
+      // Graphify Insights
+      if (globalState.graphify) {
+        document.getElementById('graphify-target').innerText = globalState.graphify.target_project;
+        const godsEl = document.getElementById('graphify-god-nodes');
+        godsEl.innerHTML = (globalState.graphify.top_god_nodes || []).map((gn, idx) => `
+          <div class="flex items-center gap-2 text-gray-300">
+            <span class="w-4 h-4 rounded-full bg-amber-500/20 text-amber-300 text-[10px] flex items-center justify-center shrink-0 border border-amber-500/40">${idx+1}</span>
+            <span class="truncate">${gn}</span>
+          </div>
+        `).join('');
+      }
+
+      // Render Hypotheses Cards
+      const container = document.getElementById('hypotheses-grid');
+      container.innerHTML = globalState.hypotheses.map(h => {
+        const isActive = h.id === globalState.active_hypo_id;
+        const borderClass = isActive ? 'border-cyan-500/60 shadow-lg shadow-cyan-500/10' : 'border-gray-800/80 hover:border-gray-700';
+        return `
+          <div class="glass p-4 rounded-xl ${borderClass} flex flex-col justify-between">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-xs text-cyan-400 bg-cyan-950/40 px-2 py-0.5 rounded border border-cyan-800/50">${h.code}</span>
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded-full font-semibold badge-${h.status}">${h.status.toUpperCase()}</span>
+              </div>
+              <h4 class="font-bold text-xs text-white">${h.title}</h4>
+              <p class="text-[11px] text-gray-400 line-clamp-2 leading-relaxed">${h.description}</p>
+            </div>
+            <div class="pt-3 border-t border-gray-800/60 mt-3 flex items-center justify-between">
+              <span class="text-[10px] font-mono text-purple-300">${h.layer}</span>
+              ${!isActive ? `<button onclick="selectHypothesis('${h.id}')" class="px-2 py-0.5 rounded bg-gray-800 hover:bg-cyan-600/30 text-[11px] text-gray-300">Выбрать</button>` : `<span class="text-[11px] text-cyan-400 font-mono font-medium"><i class="fa-solid fa-check"></i> Активна</span>`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    async function selectHypothesis(id) {
+      await fetch('/api/hypothesis/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id })
+      });
+      fetchState();
+    }
+
+    async function testGateway() {
+      const btn = event.currentTarget || event.target;
+      const model = document.getElementById('test-model-select').value;
+      const oldText = btn.innerHTML;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Тест...';
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/test/gateway', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: model, prompt: 'Ответь на русском одним предложением: статус готовности роя агентов?' })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+          const reply = data.response?.choices?.[0]?.message?.content || JSON.stringify(data.response);
+          alert('✅ Ответ от модели [' + data.model + '] за ' + data.latency + ' ms!\n\n' + reply);
+        } else {
+          alert('Ошибка ответа: ' + JSON.stringify(data));
+        }
+      } catch (e) {
+        alert('Ошибка теста: ' + e);
+      } finally {
+        btn.innerHTML = oldText;
+        btn.disabled = false;
+        fetchState();
+      }
+    }
+
+    // Auto-poll state every 1 second for live telemetry
+    setInterval(fetchState, 1000);
+    fetchState();
+  </script>
+</body>
+</html>

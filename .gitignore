@@ -1,0 +1,44 @@
+﻿# External cloned repositories
+ai-router/
+windows-bridge-core/
+skills/
+rutherford-mcp-server/
+shadowbrain/
+gitmem/
+Agent-Brain-Hub/
+agent-orchestrator/
+
+# Build artifacts
+*.exe
+node_modules/
+.env
+.env.*
+*.local
+*.local.*
+opencode.local.jsonc
+.mcp.local.json
+.worktrees/
+.test_db/
+
+# Python / runtime junk
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local state / secrets / personal
+.opencode/
+private/
+control-center/private/
+swarm-dashboard/__pycache__/
+scripts/stress_test_report.json
+verification/
+
+# OS/editor
+.DS_Store
+Thumbs.db
+
+# Local MCP config (may contain personal paths)
+.mcp.json
+
+# Keep real/local opencode config out of git; use opencode.example.jsonc
+opencode.jsonc

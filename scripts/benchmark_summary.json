@@ -1,0 +1,106 @@
+{
+  "Gemini 3 Flash (Fast)": {
+    "name": "Gemini 3 Flash (Fast)",
+    "id": "antigravity/gemini-3-flash",
+    "tests": {
+      "code": {
+        "latency": 2632,
+        "length": 2373,
+        "preview": "```typescript class Node<K, V> {     constructor(         public key: K,         public value: V,   "
+      },
+      "dag": {
+        "latency": 2628,
+        "length": 1315,
+        "preview": "```json {   \"tasks\": [     {       \"id\": \"t1\",       \"title\": \"Core CRDT Data Model & State Manageme"
+      },
+      "audit": {
+        "latency": 4374,
+        "length": 3913,
+        "preview": "В предоставленном коде **наверняка есть data race** (состояние гонки), если метод `Handle` вызываетс"
+      }
+    },
+    "latencies": [
+      2632,
+      2628,
+      4374
+    ]
+  },
+  "Gemini 3.8 Flash Low (1k Thinking)": {
+    "name": "Gemini 3.8 Flash Low (1k Thinking)",
+    "id": "antigravity/gemini-3.8-flash-low",
+    "tests": {
+      "code": {
+        "latency": 15643,
+        "length": 2215,
+        "preview": "```typescript interface CacheNode<K, V> {   key: K;   value: V;   expiresAt: number;   prev: CacheNo"
+      },
+      "dag": {
+        "latency": 6905,
+        "length": 1569,
+        "preview": "{   \"tasks\": [     {       \"id\": \"t1\",       \"title\": \"Проектирование CRDT-модели данных доски и схе"
+      },
+      "audit": {
+        "latency": 9891,
+        "length": 3192,
+        "preview": "### В чём заключается Data Race (состояние гонки)  В исходном коде: ```go func (s *Server) Handle(re"
+      }
+    },
+    "latencies": [
+      15643,
+      6905,
+      9891
+    ]
+  },
+  "Gemini 3.8 Flash Medium (4k Thinking)": {
+    "name": "Gemini 3.8 Flash Medium (4k Thinking)",
+    "id": "antigravity/gemini-3.8-flash-medium",
+    "tests": {
+      "code": {
+        "latency": 24444,
+        "length": 2251,
+        "preview": "```typescript class Node<K, V> {   key: K;   value: V;   expiresAt: number;   prev: Node<K, V> | nul"
+      },
+      "dag": {
+        "latency": 13561,
+        "length": 1223,
+        "preview": "{   \"tasks\": [     {       \"id\": \"t1\",       \"title\": \"Разработка ядра данных и CRDT-модели доски\", "
+      },
+      "audit": {
+        "latency": 22881,
+        "length": 3416,
+        "preview": "В представленном коде есть **две основные проблемы**:  1. **Data Race на встроенном `map` в Go**: вс"
+      }
+    },
+    "latencies": [
+      24444,
+      13561,
+      22881
+    ]
+  },
+  "Claude Sonnet 4.6 (Quality)": {
+    "name": "Claude Sonnet 4.6 (Quality)",
+    "id": "antigravity/claude-sonnet-4-6",
+    "tests": {
+      "code": {
+        "latency": 9378,
+        "length": 2491,
+        "preview": "```typescript class TimeAwareLRUCache<K, V> {   private capacity: number;   private map: Map<K, { va"
+      },
+      "dag": {
+        "latency": 20613,
+        "length": 2938,
+        "preview": "```json {   \"tasks\": [     {       \"id\": \"t1\",       \"title\": \"Реализация CRDT ядра: LWW-Register и "
+      },
+      "audit": {
+        "latency": 27033,
+        "length": 4937,
+        "preview": "## Анализ Data Race  ### Проблема в исходном коде  ```go func (s *Server) Handle(req Request) {     "
+      }
+    },
+    "latencies": [
+      9378,
+      20613,
+      27033
+    ]
+  }
+}
