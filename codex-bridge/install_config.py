@@ -1,7 +1,7 @@
 """Install only the local Codex MCP bridge stanza; never print or store an API key in TOML.
 Python 3.11+ and Node 22+ (node --env-file). Defaults to dry-run.
 """
-import argparse, datetime, json, os, shutil, stat, tempfile, tomllib
+import argparse, datetime, json, os, shutil, stat, tempfile, tomllib, subprocess
 from pathlib import Path
 
 HERE=Path(__file__).resolve().parent
@@ -12,28 +12,31 @@ def private(path):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--config",type=Path,default=Path.home()/".codex/config.toml")
+    p.add_argument("--config",type=Path,default=Path(os.environ.get("CODEX_HOME", str(Path.home()/".codex")))/"config.toml")
     p.add_argument("--env-file",type=Path,default=Path.home()/".config/aggen-messivo/bridge.env")
     p.add_argument("--apply",action="store_true")
     a=p.parse_args()
     if not (HERE/"server.mjs").is_file(): raise ValueError("Missing server.mjs")
     node=shutil.which("node")
     if not node: raise ValueError("Node is not installed")
+    version=subprocess.check_output([node,"--version"],text=True).strip()
+    if int(version.lstrip("v").split(".")[0])<22: raise ValueError("Node 22+ is required")
     cfg=a.config.expanduser().absolute(); env=a.env_file.expanduser().absolute()
     if env.is_relative_to(HERE.parent): raise ValueError("Secret env file must be outside repository")
     if cfg.is_symlink(): raise ValueError("Refusing to overwrite symlinked Codex config")
     private(env)
     old=cfg.read_text(encoding="utf-8") if cfg.exists() else ""
     existing=tomllib.loads(old)
-    stanza={"command":node,"args":["--env-file="+str(env),str(HERE/"server.mjs")],"tool_timeout_sec":150}
+    stanza={"command":node,"args":["--env-file="+str(env),str(HERE/"server.mjs")],"tool_timeout_sec":210}
     if "aggen_bridge" in existing.get("mcp_servers",{}):
-        if all(existing["mcp_servers"]["aggen_bridge"].get(k)==v for k,v in stanza.items()):
+        if all(existing["mcp_servers"]["aggen_bridge"].get(k)==v for k,v in stanza.items()) and env.exists():
             print("Bridge already configured; no change");return 0
         raise ValueError("An existing aggen_bridge stanza differs; inspect it manually, no overwrite")
     line=lambda v:json.dumps(v,ensure_ascii=True)
-    suffix="\n\n[mcp_servers.aggen_bridge]\ncommand = "+line(node)+"\nargs = ["+", ".join(line(x) for x in stanza["args"])+"]\n"
+    suffix="\n\n[mcp_servers.aggen_bridge]\ncommand = "+line(node)+"\nargs = ["+", ".join(line(x) for x in stanza["args"])+"]\ntool_timeout_sec = 210\n"
     new=old.rstrip()+"\n"+suffix
-    tomllib.loads(new)
+    parsed=tomllib.loads(new)
+    if parsed["mcp_servers"]["aggen_bridge"]!=stanza: raise ValueError("Generated stanza mismatch")
     print("Codex config:",cfg)
     print("Private env file:",env)
     print("Only aggen_bridge will be appended. No model provider or existing MCP entries changed.")
